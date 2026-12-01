@@ -153,6 +153,16 @@ dialog::backdrop{background:rgba(25,59,87,.45)}
 .campo .dup button{border:0;background:none;color:var(--enlace);text-decoration:underline;cursor:pointer;padding:0;font:inherit}
 .campo.mal input{border-color:var(--error)}
 .checks{display:flex;flex-wrap:wrap;gap:6px}
+.difrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
+.difrow .part{border-style:dashed;color:#7A4300}
+.difrow .part:has(input:disabled){opacity:.45;cursor:not-allowed}
+.difrow .part:has(input:checked){background:#FFF1DC;border:1px solid #E8963A;font-weight:700}
+/* Participantes del proyecto */
+.card.es-part{border:2px solid #E8963A;background:#FFFAF2;box-shadow:0 2px 10px rgba(232,150,58,.18)}
+.pill-part{display:inline-block;background:#E8963A;color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em;border-radius:999px;padding:2px 9px;margin:0 0 4px;text-transform:uppercase}
+.toggle-part{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--texto2);cursor:pointer;border-top:1px solid var(--borde);padding-top:8px;margin-top:-2px;user-select:none}
+.toggle-part input{width:18px;height:18px;margin:0;accent-color:#E8963A;cursor:pointer}
+.card.es-part .toggle-part{color:#7A4300;font-weight:700;border-top-color:#F2C894}
 .checks label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--borde2);border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer;font-weight:400;margin:0}
 .checks input{width:18px;height:18px;min-height:0;margin:0}
 .msg{font-size:14px;border-radius:8px;padding:10px 12px;margin:0}
@@ -398,6 +408,7 @@ function preparar(c) {
   c._was = lista(c.WhatsApp);
   c._tels = lista(c['Teléfono']);
   c._difs = lista(c.Difusiones).map(s => s.trim());
+  c._part = lista(c.Participantes).map(s => s.trim()).filter(x => c._difs.includes(x));
   c._n = norm(c.Nombre);
   c._busq = norm([c.Nombre, c.Detalle, c.Persona, c['Categoría'], c.Zona, c.Notas, c.Difusiones,
     c._mails.join(' '), c._igs.map(h => '@' + h + ' ' + h).join(' ')].join(' ')) + ' ' +
@@ -500,7 +511,8 @@ function render() {
 
   // listado
   const vis = ordenar(visibles());
-  $('#total').textContent = vis.length === 1 ? '1 contacto' : vis.length + ' contactos';
+  const nPart = S.dif ? vis.filter(c => c._part.includes(S.dif)).length : 0;
+  $('#total').textContent = (vis.length === 1 ? '1 contacto' : vis.length + ' contactos') + (nPart ? ' · ' + nPart + (nPart === 1 ? ' participante' : ' participantes') : '');
   renderAcciones(vis);
   if (!vis.length) { renderVacio(); return; }
   const grupos = {};
@@ -531,12 +543,14 @@ function tarjeta(c, marcar) {
     datos.push(dato('wa', w, w, 'WhatsApp', null, k ? 'https://wa.me/549' + k : ''));
   });
   c._tels.forEach(t => datos.push(dato('tel', t, t, 'Teléfono')));
-  return `<article class="card" data-id="${esc(c.ID)}">
+  const enProy = S.dif && c._difs.includes(S.dif), esPart = enProy && c._part.includes(S.dif);
+  return `<article class="card${esPart ? ' es-part' : ''}" data-id="${esc(c.ID)}">
     <div class="card-top"><span class="av" aria-hidden="true">${esc(iniciales(c.Nombre))}</span>
-      <div style="min-width:0"><h3>${marcar(c.Nombre)}</h3>${meta ? `<p class="meta">${marcar(meta)}</p>` : ''}${c.Persona ? `<p class="persona">${marcar(c.Persona)}</p>` : ''}</div>
+      <div style="min-width:0">${esPart ? '<span class="pill-part">Participante</span>' : ''}<h3>${marcar(c.Nombre)}</h3>${meta ? `<p class="meta">${marcar(meta)}</p>` : ''}${c.Persona ? `<p class="persona">${marcar(c.Persona)}</p>` : ''}</div>
       <button class="edit" type="button" data-editar="${esc(c.ID)}" aria-label="Editar ${esc(c.Nombre)}" title="Editar">${ICON.editar}</button></div>
     ${datos.length ? `<div class="datos">${datos.join('')}</div>` : '<p class="nota">Sin datos de contacto cargados.</p>'}
     ${c.Notas ? `<p class="nota" title="${esc(c.Notas)}">${esc(c.Notas)}</p>` : ''}
+    ${enProy ? `<label class="toggle-part"><input type="checkbox" data-part="${esc(c.ID)}"${esPart ? ' checked' : ''}>Participa de ${esc(S.dif)}</label>` : ''}
   </article>`;
 }
 
@@ -665,18 +679,30 @@ function abrirContacto(c, prellenar) {
   $('#zonas').innerHTML = [...new Set(S.contactos.map(x => x.Zona).filter(Boolean))].sort().map(z => `<option value="${esc(z)}">`).join('');
   const difsSel = c ? c._difs : (S.dif ? [S.dif] : []);
   const difs = S.difusiones.filter(d => d.estado !== 'Archivada' || difsSel.includes(d.nombre));
-  $('#fDifs').innerHTML = difs.length ? difs.map(d => `<label><input type="checkbox" value="${esc(d.nombre)}"${difsSel.includes(d.nombre) ? ' checked' : ''}>${esc(d.nombre)}</label>`).join('') : '<span class="ayuda">No hay difusiones creadas.</span>';
+  const partSel = c ? c._part : [];
+  $('#fDifs').innerHTML = difs.length ? difs.map(d => {
+    const en = difsSel.includes(d.nombre), pa = en && partSel.includes(d.nombre);
+    return `<div class="difrow"><label><input type="checkbox" class="fdif" value="${esc(d.nombre)}"${en ? ' checked' : ''}>${esc(d.nombre)}</label>`
+      + `<label class="part"><input type="checkbox" class="fpart" value="${esc(d.nombre)}"${pa ? ' checked' : ''}${en ? '' : ' disabled'}>Participante del evento</label></div>`;
+  }).join('') : '<span class="ayuda">No hay difusiones creadas.</span>';
   revisarDuplicados();
   abrir($('#dContacto'));
   setTimeout(() => (c ? $('#fNombre') : (v.Nombre ? $('#fCat') : $('#fNombre'))).focus(), 30);
 }
+$('#fDifs').addEventListener('change', e => {
+  const d = e.target.closest('.fdif'); if (!d) return;
+  const p = d.closest('.difrow').querySelector('.fpart');
+  p.disabled = !d.checked; if (!d.checked) p.checked = false;
+});
 $('#fCat').addEventListener('change', () => { const n = $('#fCat').value === '__nueva'; $('#campoCatNueva').hidden = !n; if (n) $('#fCatNueva').focus(); });
 
 function datosFormulario() {
   const f = $('#fContacto').elements, o = {};
   ['Nombre', 'Detalle', 'Persona', 'Mail', 'Instagram', 'WhatsApp', 'Teléfono', 'Zona', 'Notas', 'Verificado'].forEach(k => o[k] = f[k].value.trim());
   o['Categoría'] = $('#fCat').value === '__nueva' ? $('#fCatNueva').value.trim() : $('#fCat').value;
-  o.Difusiones = [...$('#fDifs').querySelectorAll('input:checked')].map(i => i.value).join(', ');
+  const difsOk = [...$('#fDifs').querySelectorAll('.fdif:checked')].map(i => i.value);
+  o.Difusiones = difsOk.join(', ');
+  o.Participantes = [...$('#fDifs').querySelectorAll('.fpart:checked')].map(i => i.value).filter(v => difsOk.includes(v)).join(', ');
   if (editando) o.ID = editando.ID;
   return o;
 }
@@ -753,6 +779,20 @@ $('#fBorrar').addEventListener('click', async () => {
   } catch (ex) { if (ex.message !== 'cancelado') { $('#fErr').textContent = ex.message; $('#fErr').hidden = false; } }
   finally { b.disabled = false; }
 });
+
+/** Casilla "Participa de…" en la tarjeta: guarda al instante en la planilla. */
+async function marcarParticipante(input) {
+  const c = S.contactos.find(x => x.ID === input.dataset.part), dif = S.dif, valor = input.checked;
+  if (!c || !dif) return;
+  input.disabled = true;
+  try {
+    const r = await escribir({ accion: 'participante', id: c.ID, difusion: dif, valor });
+    if (!r.ok) throw new Error(r.mensaje || 'No se pudo guardar.');
+    Object.assign(c, { Difusiones: r.contacto.Difusiones, Participantes: r.contacto.Participantes }); preparar(c);
+    guardarCache(); render();
+    toast(valor ? c.Nombre + ' · participante' : c.Nombre + ' ya no figura como participante');
+  } catch (ex) { input.checked = !valor; input.disabled = false; toast(ex.message, true); }
+}
 
 function guardarCache() {
   const c = LS.get('cache', {}) || {};
@@ -879,7 +919,9 @@ $('#fSumar').addEventListener('submit', async e => {
     S.contactos.forEach(c => {
       if (!ids.includes(c.ID)) return;
       const l = c._difs.filter(x => x !== dif); if (!quitar) l.push(dif);
-      c.Difusiones = l.join(', '); preparar(c);
+      c.Difusiones = l.join(', ');
+      if (quitar) c.Participantes = c._part.filter(x => x !== dif).join(', ');
+      preparar(c);
     });
     if (!S.difusiones.some(d => d.nombre === dif)) { S.difusiones.push({ nombre: dif, estado: 'Activa' }); ordenarListas(); }
     guardarCache(); $('#dSumar').close();
@@ -904,7 +946,7 @@ async function guardarDifusion(d) {
   try {
     const r = await escribir(Object.assign({ accion: 'difusionGuardar' }, { difusion: d }));
     if (!r.ok) throw new Error(r.mensaje);
-    if (d.anterior && d.anterior !== d.nombre) S.contactos.forEach(c => { if (c._difs.includes(d.anterior)) { c.Difusiones = c._difs.map(x => x === d.anterior ? d.nombre : x).join(', '); preparar(c); } });
+    if (d.anterior && d.anterior !== d.nombre) S.contactos.forEach(c => { if (c._difs.includes(d.anterior)) { const ren = l => l.map(x => x === d.anterior ? d.nombre : x).join(', '); c.Difusiones = ren(c._difs); c.Participantes = ren(c._part); preparar(c); } });
     if (S.dif === d.anterior) S.dif = d.nombre;
     S.difusiones = r.difusiones; ordenarListas(); guardarCache(); render(); abrirDifusiones(); toast('Difusión guardada');
   } catch (ex) { if (ex.message !== 'cancelado') { $('#ddErr').textContent = ex.message; $('#ddErr').hidden = false; } }
@@ -969,6 +1011,8 @@ $('#lista').addEventListener('click', async e => {
   }
   const ed = e.target.closest('[data-editar]');
   if (ed) { const c = S.contactos.find(x => x.ID === ed.dataset.editar); if (c) abrirContacto(c); return; }
+  const tp = e.target.closest('[data-part]');
+  if (tp) { marcarParticipante(tp); return; }
   const ir = e.target.closest('[data-ir]');
   if (ir) {
     const a = ir.dataset.ir;
