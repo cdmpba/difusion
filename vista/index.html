@@ -54,6 +54,10 @@ h2.sec.c{color:var(--azul)}
 .resumen b{color:var(--azul)}
 .resumen button[aria-pressed="true"]{background:var(--azul);border-color:var(--azul);color:#fff}
 .resumen button[aria-pressed="true"] b{color:#fff}
+.resumen button.chip-part{border:2px solid #E8963A;background:#FFF4E5;color:#7A4300;font-weight:700}
+.resumen button.chip-part b{color:#7A4300}
+.resumen button.chip-part[aria-pressed="true"]{background:#E8963A;border-color:#E8963A;color:#fff}
+.resumen button.chip-part[aria-pressed="true"] b{color:#fff}
 .volver.p b{color:#7A4300}
 
 .volver{display:flex;align-items:center;gap:10px;margin:18px 0 10px}
@@ -226,11 +230,13 @@ function gridGrupos(campo, uno, varios) {
 }
 /* Cabecera de un grupo abierto, con su color y el desglose por categoría. */
 function cabecera(g, campo, uno, varios) {
+  // Participantes del proyecto (solo en proyectos): cuántas cuentas o mails tienen
+  const nPart = g.dif ? g.lista.filter(c => c._part.includes(g.nombre)).reduce((n, c) => n + c[campo].length, 0) : 0;
   const cuenta = {};
   g.lista.forEach(c => { const n = c[campo].length; if (n) cuenta[c['Categoría']] = (cuenta[c['Categoría']] || 0) + n; });
   const cats = Object.keys(cuenta).sort(alfa);
   return `<div class="volver${g.dif ? ' p' : ''}"><button type="button" data-volver>← Volver</button><span><span class="etq ${g.dif ? 'p' : 'c'}">${g.dif ? 'Proyecto' : 'Categoría'}</span><br><b>${esc(g.nombre)}</b></span></div>`
-    + (cats.length > 1 ? `<div class="resumen" role="group" aria-label="Filtrar por categoría"><button type="button" data-subcat="" aria-pressed="${!S.subcat}">Todas <b>${Object.values(cuenta).reduce((a, b) => a + b, 0)}</b></button>${cats.map(k => `<button type="button" data-subcat="${esc(k)}" aria-pressed="${S.subcat === k}">${esc(k)} <b>${cuenta[k]}</b></button>`).join('')}</div>` : '');
+    + (cats.length > 1 || nPart ? `<div class="resumen" role="group" aria-label="Filtrar por categoría"><button type="button" data-subcat="" aria-pressed="${!S.subcat}">Todas <b>${Object.values(cuenta).reduce((a, b) => a + b, 0)}</b></button>${nPart ? `<button type="button" class="chip-part" data-subcat="${PART}" aria-pressed="${S.subcat === PART}">Participantes <b>${nPart}</b></button>` : ''}${cats.map(k => `<button type="button" data-subcat="${esc(k)}" aria-pressed="${S.subcat === k}">${esc(k)} <b>${cuenta[k]}</b></button>`).join('')}</div>` : '');
 }
 
 /* ---------- vistas ---------- */
@@ -245,7 +251,7 @@ function cuentasVisibles() {
   const q = norm(S.q).replace(/^@/, '');
   let lista = [];
   if (q) { const pal = q.split(/\s+/); lista = S.contactos.filter(c => c._igs.length && pal.every(p => c._busq.includes(p))); }
-  else if (S.grupo) { const g = grupos('_igs').find(x => x.id === S.grupo); lista = g ? g.lista.filter(c => c._igs.length && (!S.subcat || c['Categoría'] === S.subcat)) : []; }
+  else if (S.grupo) { const g = grupos('_igs').find(x => x.id === S.grupo); lista = g ? g.lista.filter(c => c._igs.length && pasaFiltro(c)) : []; }
   const vistos = new Set(), out = [];
   lista.slice().sort(porCategoria).forEach(c => c._igs.forEach(h => { if (!vistos.has(h)) { vistos.add(h); out.push({ h, c }); } }));
   return out;
@@ -270,6 +276,10 @@ function vistaIG() {
   }
   pintar(html, true);
 }
+
+/* Filtro de los chips: una categoría, o "Participantes" del proyecto abierto. */
+const PART = '__participantes';
+function pasaFiltro(c) { return !S.subcat || (S.subcat === PART ? esParticipante(c) : c['Categoría'] === S.subcat); }
 
 /* ¿Es participante del proyecto que está abierto? */
 function esParticipante(c) { return !!S.grupo && S.grupo.startsWith('d:') && c._part.includes(S.grupo.slice(2)); }
@@ -308,7 +318,7 @@ function vistaMails() {
   if (!g) { pintar(gridGrupos('_mails', 'mail', 'mails')); return; }
   // Mails sin repetir, ordenados por categoría (así cada tanda queda agrupada)
   const quien = {};
-  g.lista.filter(c => !S.subcat || c['Categoría'] === S.subcat).sort(porCategoria).forEach(c => c._mails.forEach(m => { if (!quien[m]) quien[m] = c; }));
+  g.lista.filter(pasaFiltro).sort(porCategoria).forEach(c => c._mails.forEach(m => { if (!quien[m]) quien[m] = c; }));
   const mails = Object.keys(quien);
   const total = Math.ceil(mails.length / POR_TANDA);
   const tandas = [...Array(total).keys()].map(i => mails.slice(i * POR_TANDA, (i + 1) * POR_TANDA));
