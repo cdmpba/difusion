@@ -179,10 +179,30 @@ dialog::backdrop{background:rgba(25,59,87,.45)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .toast.err{background:var(--error)}
 
+
+/* ¿Cómo usar? */
+.btn-ayuda{flex:0 0 auto;min-height:36px;border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.1);color:#fff;border-radius:999px;padding:0 14px;cursor:pointer;font-weight:500;font-size:14px;white-space:nowrap}
+.btn-ayuda:hover{background:#fff;color:var(--azul)}
+#dAyuda{width:min(760px,calc(100% - 24px))}
+.ay-indice{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.ay-indice a{font-size:13px;border:1px solid var(--borde2);border-radius:999px;padding:5px 12px;text-decoration:none;color:var(--azul);background:#fff}
+.ay-indice a:hover{border-color:var(--azul2);background:var(--copiado)}
+.ay{border:1px solid var(--borde);border-radius:14px;padding:14px 16px;background:#fff;scroll-margin-top:80px}
+.ay h3{margin:0 0 8px;font-size:16px;color:var(--azul);display:flex;align-items:center;gap:8px}
+.ay h3 .n{flex:0 0 26px;height:26px;border-radius:50%;background:var(--azul);color:#fff;font-size:13px;display:inline-flex;align-items:center;justify-content:center}
+.ay p{margin:0 0 8px}
+.ay p:last-child,.ay ol:last-child,.ay ul:last-child{margin-bottom:0}
+.ay ol,.ay ul{margin:0 0 8px;padding-left:22px}
+.ay li{margin:3px 0}
+.ay .tip{background:var(--copiado);border-radius:10px;padding:8px 12px;font-size:14px}
+.ay .ojo{background:var(--avisoFondo);color:var(--aviso);border-radius:10px;padding:8px 12px;font-size:14px}
+.ay .naranja{color:#B5651D;font-weight:700}
+
 footer{color:var(--texto2);font-size:12px;padding:24px 0 32px;border-top:1px solid var(--borde);margin-top:24px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:600px){
   .top h1{font-size:20px}.top img{height:28px}
+  .estado:not(.err){display:none}.btn-ayuda{margin-left:auto;padding:0 12px}
   .acciones{gap:6px}
   .copias{display:flex;gap:6px;overflow-x:auto;width:100%;padding-bottom:2px;scrollbar-width:none}
   .copias .btn{min-height:40px;padding:0 10px}
@@ -197,6 +217,7 @@ footer{color:var(--texto2);font-size:12px;padding:24px 0 32px;border-top:1px sol
     <img src="https://www.mpba.gov.ar/assets/images/logo2021w.png" alt="Ministerio Público de la Provincia de Buenos Aires" onerror="this.remove()">
     <div class="tit"><small>Comunicación Digital</small><h1>Difusión</h1></div>
     <span class="estado" id="estado" role="status">Cargando…</span>
+    <button class="btn-ayuda" id="btnAyuda" type="button">¿Cómo usar?</button>
   </div>
 </header>
 
@@ -336,6 +357,71 @@ footer{color:var(--texto2);font-size:12px;padding:24px 0 32px;border-top:1px sol
     </div>
     <div class="m-foot"><button class="btn prim" type="submit">Crear difusión</button><button class="btn" type="button" data-cerrar>Cerrar</button></div>
   </form>
+</dialog>
+
+
+<!-- ¿Cómo usar? -->
+<dialog id="dAyuda" aria-labelledby="daTit">
+  <div class="m-head"><h2 id="daTit">¿Cómo usar?</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">×</button></div>
+  <div class="m-body">
+    <nav class="ay-indice" aria-label="Temas">
+      <a href="#ay-buscar">Buscar</a><a href="#ay-agregar">Agregar</a><a href="#ay-editar">Editar o borrar</a><a href="#ay-proyectos">Proyectos</a><a href="#ay-copiar">Copiar</a><a href="#ay-guarda">Dónde se guarda</a>
+    </nav>
+
+    <section class="ay" id="ay-buscar">
+      <h3><span class="n">1</span>Buscar</h3>
+      <ul>
+        <li>Escribí cualquier dato en el <b>buscador</b>.</li>
+        <li>O tocá una <b>categoría</b> o un <b>proyecto</b>.</li>
+      </ul>
+    </section>
+
+    <section class="ay" id="ay-agregar">
+      <h3><span class="n">2</span>Agregar un contacto</h3>
+      <ol>
+        <li>Tocá <b>+ Agregar contacto</b>.</li>
+        <li>Elegí la categoría y poné el nombre.</li>
+        <li>Completá lo que tengas. No hace falta todo.</li>
+        <li>Tocá <b>Guardar contacto</b>.</li>
+      </ol>
+      <p class="ojo"><b>¿Aviso en rojo?</b> Ese contacto ya existe. Abrilo y completalo, no crees otro.</p>
+    </section>
+
+    <section class="ay" id="ay-editar">
+      <h3><span class="n">3</span>Editar o borrar</h3>
+      <p>Tocá el <b>lápiz</b> del contacto. Ahí cambiás datos o tocás <b>Borrar</b>.</p>
+    </section>
+
+    <section class="ay" id="ay-proyectos">
+      <h3><span class="n">4</span>Proyectos</h3>
+      <ul>
+        <li>Cada evento es un <b>proyecto</b>. Para sumar a alguien, editalo y marcá el proyecto.</li>
+        <li>Si participa del evento, marcá la casilla <b>Participa</b>. Queda en <span class="naranja">naranja</span>.</li>
+        <li>Para crear un proyecto: <b>Más → Crear o archivar difusiones</b>.</li>
+      </ul>
+    </section>
+
+    <section class="ay" id="ay-copiar">
+      <h3><span class="n">5</span>Copiar mails e Instagram</h3>
+      <ul>
+        <li>Primero elegí el proyecto o la categoría.</li>
+        <li>Los <b>mails</b> se copian de a <b>15</b>. Los <b>Instagram</b>, de a <b>20</b>.</li>
+        <li>Cada toque copia los siguientes. Lo copiado queda en celeste.</li>
+      </ul>
+      <p class="tip">Solo para copiar, sin riesgo de cambiar nada: <b>Más → Abrir la vista para copiar</b>.</p>
+    </section>
+
+    <section class="ay" id="ay-guarda">
+      <h3><span class="n">6</span>Dónde se guarda</h3>
+      <ul>
+        <li>Todo se guarda <b>solo y al instante</b> en una planilla de Google.</li>
+        <li>Para verla: <b>Más → Abrir la planilla</b>.</li>
+        <li>Lo que todos cargan se ve para todos.</li>
+      </ul>
+      <p class="ojo">¿Aviso rojo arriba? No hay conexión. Recargá la página antes de seguir.</p>
+    </section>
+  </div>
+  <div class="m-foot"><button class="btn prim" type="button" data-cerrar>Entendido</button></div>
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -657,6 +743,15 @@ function abrir(d) { if (!d.open) d.showModal(); }
 document.querySelectorAll('dialog').forEach(d => {
   d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-cerrar]')) d.close(); });
 });
+
+
+/* ---------- ¿Cómo usar? ---------- */
+$('#btnAyuda').addEventListener('click', () => { abrir($('#dAyuda')); $('#dAyuda .m-body').scrollTop = 0; });
+$('#dAyuda .ay-indice').addEventListener('click', e => {
+  const a = e.target.closest('a'); if (!a) return; e.preventDefault();
+  document.querySelector(a.getAttribute('href')).scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+if (location.hash === '#ayuda') abrir($('#dAyuda'));
 
 /* ---------- alta / edición ---------- */
 let editando = null;
