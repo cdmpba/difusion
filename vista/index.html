@@ -22,11 +22,12 @@ header .wrap{display:flex;align-items:center;gap:14px;padding-top:12px;padding-b
 header img{height:30px}
 header b{font-size:20px}
 
-/* Dos modos, gigantes */
-.modos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 14px}
+/* Tres modos, gigantes */
+.modos{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:18px 0 14px}
 .modo{min-height:72px;border:2px solid var(--borde);background:#fff;border-radius:16px;cursor:pointer;font-size:20px;font-weight:700;color:var(--azul);display:flex;align-items:center;justify-content:center;gap:10px}
 .modo svg{width:28px;height:28px}
 .modo[aria-pressed="true"]{background:var(--azul);border-color:var(--azul);color:#fff}
+@media(max-width:560px){.modo{flex-direction:column;gap:4px;font-size:16px;min-height:76px}.modo svg{width:26px;height:26px}}
 
 .buscar input{width:100%;height:60px;border:2px solid var(--borde);border-radius:14px;background:#fff;padding:0 18px;font-size:19px}
 .buscar input:focus{outline:none;border-color:var(--azul2);box-shadow:0 0 0 3px rgba(41,168,224,.3)}
@@ -151,6 +152,7 @@ body.con-pie .toast{bottom:112px}
   <div class="modos" role="group" aria-label="Qué querés copiar">
     <button class="modo" type="button" data-modo="ig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>Instagram</button>
     <button class="modo" type="button" data-modo="mail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Mails</button>
+    <button class="modo" type="button" data-modo="wa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.5 11.6a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.5-4.3a8.5 8.5 0 1 1 15.5-4.6z"/><path d="M9 8.5c0 3.6 2.9 6.5 6.5 6.5l1-1.6-2-1-1 .9a4.6 4.6 0 0 1-2.8-2.8l.9-1-1-2z"/></svg>WhatsApp</button>
   </div>
   <div id="vista"><p class="cargando">Cargando…</p></div>
   <footer>Comunicación Digital · MPBA</footer>
@@ -170,6 +172,15 @@ const LS = {
   set(k, v) { try { localStorage.setItem('vista.' + k, JSON.stringify(v)); } catch (e) {} }
 };
 const mailsDe = s => String(s || '').toLowerCase().split(/[\s,;/]+/).map(x => x.replace(/^\.+|\.+$/g, '')).filter(x => /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/.test(x));
+/* WhatsApp: la clave es el número de 10 cifras (sin 0, 15, 54 ni 9), igual que en el panel. */
+function telClave(s) {
+  let d = String(s || '').replace(/\D/g, '');
+  if (d.startsWith('54')) d = d.slice(2);
+  if (d.startsWith('9') && d.length === 11) d = d.slice(1);
+  if (d.startsWith('0')) d = d.slice(1);
+  if (d.length > 10) d = d.replace(/^(\d{2,4})15/, '$1');
+  return d.length >= 8 ? d.slice(-10) : '';
+}
 const igsDe = s => String(s || '').split(/[\s,;]+/).map(p => { const m = p.match(/instagram\.com\/([A-Za-z0-9._]+)/); return (m ? m[1] : p).replace(/^@/, '').replace(/\/+$/, '').toLowerCase(); }).filter(h => /^[a-z0-9._]{2,30}$/.test(h));
 
 const LIMITE_IG = 20;
@@ -184,9 +195,12 @@ const S = { contactos: [], difusiones: [], categorias: [], modo: LS.get('modo', 
 /* ---------- datos ---------- */
 function preparar(c) {
   c._igs = igsDe(c.Instagram); c._mails = mailsDe(c.Mail);
+  c._waTxt = {};
+  String(c.WhatsApp || '').split(/[;,/]/).map(x => x.trim()).filter(Boolean).forEach(w => { const k = telClave(w); if (k && !c._waTxt[k]) c._waTxt[k] = w; });
+  c._was = Object.keys(c._waTxt);
   c._difs = String(c.Difusiones || '').split(',').map(s => s.trim()).filter(Boolean);
   c._part = String(c.Participantes || '').split(',').map(s => s.trim()).filter(x => x && c._difs.includes(x));
-  c._busq = norm([c.Nombre, c.Detalle, c.Persona, c['Categoría'], c.Zona, c._igs.join(' ')].join(' '));
+  c._busq = norm([c.Nombre, c.Detalle, c.Persona, c['Categoría'], c.Zona, c._igs.join(' '), c._was.join(' ')].join(' '));
   return c;
 }
 function aplicar(d) {
@@ -242,7 +256,7 @@ function cabecera(g, campo, uno, varios) {
 /* ---------- vistas ---------- */
 function render() {
   document.querySelectorAll('.modo').forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === S.modo));
-  S.modo === 'ig' ? vistaIG() : vistaMails();
+  S.modo === 'ig' ? vistaIG() : S.modo === 'wa' ? vistaWA() : vistaMails();
   pie();
 }
 
@@ -294,17 +308,49 @@ function fila({ h, c }) {
 }
 
 /* Si la lista mezcla categorías (proyecto, búsqueda, Todos), separa con un subtítulo por categoría. */
-function conSubtitulos(cuentas) {
+function conSubtitulos(cuentas, f = fila, uno = 'cuenta', varios = 'cuentas') {
   const cats = [...new Set(cuentas.map(x => x.c['Categoría']))];
-  if (cats.length < 2) return cuentas.map(fila).join('');
+  if (cats.length < 2) return cuentas.map(f).join('');
   const n = {}; cuentas.forEach(x => n[x.c['Categoría']] = (n[x.c['Categoría']] || 0) + 1);
   let html = '', ant = null;
   cuentas.forEach(x => {
     const k = x.c['Categoría'];
-    if (k !== ant) { html += `<h3 class="sub">${esc(k)}<span>${plural(n[k], 'cuenta', 'cuentas')}</span></h3>`; ant = k; }
-    html += fila(x);
+    if (k !== ant) { html += `<h3 class="sub">${esc(k)}<span>${plural(n[k], uno, varios)}</span></h3>`; ant = k; }
+    html += f(x);
   });
   return html;
+}
+
+/* ---------- WhatsApp: una fila = un número; tocar copia, "Abrir chat" abre WhatsApp ---------- */
+function numerosVisibles() {
+  const q = norm(S.q), qd = S.q.replace(/\D/g, '');
+  let lista = [];
+  if (q) { const pal = q.split(/\s+/); lista = S.contactos.filter(c => c._was.length && (pal.every(p => c._busq.includes(p)) || (qd.length >= 3 && c._was.some(k => k.includes(qd))))); }
+  else if (S.grupo) { const g = grupos('_was').find(x => x.id === S.grupo); lista = g ? g.lista.filter(c => c._was.length && pasaFiltro(c)) : []; }
+  const vistos = new Set(), out = [];
+  lista.slice().sort(porCategoria).forEach(c => c._was.forEach(k => { if (!vistos.has(k)) { vistos.add(k); out.push({ k, c }); } }));
+  return out;
+}
+function vistaWA() {
+  const g = S.grupo && grupos('_was').find(x => x.id === S.grupo);
+  let html = `<div class="buscar"><input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Escribí un nombre o un número" aria-label="Buscar WhatsApp" value="${esc(S.q)}"></div>`;
+  if (S.q.trim() || g) {
+    const nums = numerosVisibles();
+    html += S.q.trim() ? '<div style="height:14px"></div>' : cabecera(g, '_was', 'número', 'números');
+    html += nums.length
+      ? '<p class="ayuda">Tocá un número para copiarlo, o <b>Abrir chat</b> para escribirle directo.</p>' + conSubtitulos(nums, filaWA, 'número', 'números')
+      : `<p class="vacio">No hay números con “${esc(S.q)}”.</p>`;
+  } else {
+    html += gridGrupos('_was', 'número', 'números');
+  }
+  pintar(html, true);
+}
+function filaWA({ k, c }) {
+  const ok = S.copiadas.has('wa:' + k), pa = esParticipante(c), txt = c._waTxt[k];
+  return `<div class="fila${ok ? ' ok' : ''}${pa ? ' part' : ''}">
+    <button class="copiar" type="button" data-wa="${esc(k)}" data-txt="${esc(txt)}" aria-label="Copiar ${esc(txt)}">
+      <span class="txt">${pa ? '<span class="pill-part">Participante</span>' : ''}<span class="u">${esc(txt)}</span><span class="n">${esc(c.Nombre)}</span>${cargo(c)}</span><span class="acc">${ok ? '✓ Copiado' : 'Copiar'}</span></button>
+    <a class="ver" href="https://wa.me/549${esc(k)}" target="_blank" rel="noopener" aria-label="Abrir chat de WhatsApp con ${esc(txt)}">Abrir<br>chat</a></div>`;
 }
 
 function pie() {
@@ -376,7 +422,7 @@ function marcarCopiadas(hs) { hs.forEach(h => S.copiadas.add(h)); LS.set('copiad
 document.querySelector('.modos').addEventListener('click', e => {
   const b = e.target.closest('[data-modo]'); if (!b) return;
   S.modo = b.dataset.modo; S.grupo = null; S.q = ''; S.subcat = ''; LS.set('modo', S.modo); render();
-  if (S.modo === 'ig' && matchMedia('(pointer:fine)').matches) $('#q').focus();
+  if (S.modo !== 'mail' && matchMedia('(pointer:fine)').matches) $('#q').focus();
 });
 $('#vista').addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; render(); } });
 $('#vista').addEventListener('click', async e => {
@@ -394,6 +440,13 @@ $('#vista').addEventListener('click', async e => {
     render(); return;
   }
   if (t.closest('[data-limpiar]')) { S.sel = []; render(); return; }
+  const wa = t.closest('[data-wa]');
+  if (wa) {
+    const k = wa.dataset.wa, txt = wa.dataset.txt;
+    if (await copiar(txt)) { marcarCopiadas(['wa:' + k]); render(); toast(txt + ' copiado'); }
+    else toast('No se pudo copiar', true);
+    return;
+  }
   const ig = t.closest('[data-ig]');
   if (ig) {
     const h = ig.dataset.ig;
