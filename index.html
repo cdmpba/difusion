@@ -152,6 +152,13 @@ dialog::backdrop{background:rgba(25,59,87,.45)}
 .campo .dup{font-size:13px;color:var(--error);margin:6px 0 0;font-weight:500}
 .campo .dup button{border:0;background:none;color:var(--enlace);text-decoration:underline;cursor:pointer;padding:0;font:inherit}
 .campo.mal input{border-color:var(--error)}
+.was{display:flex;flex-direction:column;gap:6px}
+.wa-fila{display:flex;gap:6px}
+.wa-fila input{flex:1}
+.wa-fila .wa-x{flex:0 0 44px;min-height:44px;border:1px solid var(--borde2);border-radius:8px;background:#fff;color:var(--texto2);font-size:20px;line-height:1;cursor:pointer}
+.wa-fila .wa-x:hover{border-color:var(--error);color:var(--error)}
+.mas-wa{margin-top:6px;border:0;background:none;color:var(--enlace);font:inherit;font-size:14px;font-weight:500;cursor:pointer;padding:4px 0}
+.mas-wa:hover{text-decoration:underline}
 .checks{display:flex;flex-wrap:wrap;gap:6px}
 .difrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
 .difrow .part{border-style:dashed;color:#7A4300}
@@ -291,7 +298,7 @@ footer{color:var(--texto2);font-size:12px;padding:24px 0 32px;border-top:1px sol
         <div class="campo" data-k="Instagram"><label for="fIG">Instagram</label><input id="fIG" name="Instagram" autocomplete="off" autocapitalize="none"><p class="ayuda">Usuario o link del perfil.</p><p class="dup" hidden></p></div>
       </div>
       <div class="fila2">
-        <div class="campo" data-k="WhatsApp"><label for="fWA">WhatsApp</label><input id="fWA" name="WhatsApp" inputmode="tel" autocomplete="off"><p class="dup" hidden></p></div>
+        <div class="campo" data-k="WhatsApp"><label for="fWA">WhatsApp</label><input type="hidden" name="WhatsApp"><div class="was" id="fWAs"></div><button type="button" class="mas-wa" id="fWAmas">+ Otro WhatsApp</button><p class="dup" hidden></p></div>
         <div class="campo"><label for="fTel">Teléfono</label><input id="fTel" name="Teléfono" inputmode="tel" autocomplete="off"></div>
       </div>
       <div class="fila2">
@@ -758,7 +765,8 @@ function abrirContacto(c, prellenar) {
   $('#fErr').hidden = true; $('#campoCatNueva').hidden = true;
   opcionesCategorias($('#fCat'), c ? c['Categoría'] : (S.cat || ''), true);
   const v = c || prellenar || {};
-  ['Nombre', 'Detalle', 'Persona', 'WhatsApp', 'Teléfono', 'Zona', 'Notas', 'Verificado'].forEach(k => { const el = f.elements[k]; if (el) el.value = v[k] || ''; });
+  ['Nombre', 'Detalle', 'Persona', 'Teléfono', 'Zona', 'Notas', 'Verificado'].forEach(k => { const el = f.elements[k]; if (el) el.value = v[k] || ''; });
+  ponerWAs(c ? c._was : lista(v.WhatsApp));
   f.elements.Mail.value = c ? c._mails.join(', ') : (v.Mail || '');
   f.elements.Instagram.value = c ? c._igs.map(h => '@' + h).join(', ') : (v.Instagram || '');
   $('#zonas').innerHTML = [...new Set(S.contactos.map(x => x.Zona).filter(Boolean))].sort().map(z => `<option value="${esc(z)}">`).join('');
@@ -781,7 +789,32 @@ $('#fDifs').addEventListener('change', e => {
 });
 $('#fCat').addEventListener('change', () => { const n = $('#fCat').value === '__nueva'; $('#campoCatNueva').hidden = !n; if (n) $('#fCatNueva').focus(); });
 
+/* Varios WhatsApp: un casillero por número; se guardan juntos, separados por coma. */
+function filaWA(valor, primera) {
+  const d = document.createElement('div'); d.className = 'wa-fila';
+  d.innerHTML = `<input class="wa-in" inputmode="tel" autocomplete="off"${primera ? ' id="fWA"' : ' aria-label="Otro WhatsApp"'}>`
+    + (primera ? '' : '<button type="button" class="wa-x" aria-label="Quitar este WhatsApp" title="Quitar">×</button>');
+  d.querySelector('input').value = valor || '';
+  return d;
+}
+function ponerWAs(arr) {
+  const box = $('#fWAs'); box.innerHTML = '';
+  (arr.length ? arr : ['']).forEach((w, i) => box.appendChild(filaWA(w, i === 0)));
+  juntarWAs();
+}
+function juntarWAs() {
+  $('#fContacto').elements.WhatsApp.value = [...document.querySelectorAll('#fWAs .wa-in')].map(i => i.value.trim()).filter(Boolean).join(', ');
+}
+$('#fWAmas').addEventListener('click', () => {
+  const d = filaWA('', false); $('#fWAs').appendChild(d); d.querySelector('input').focus();
+});
+$('#fWAs').addEventListener('click', e => {
+  const x = e.target.closest('.wa-x'); if (!x) return;
+  x.closest('.wa-fila').remove(); revisarDuplicados();
+});
+
 function datosFormulario() {
+  juntarWAs();
   const f = $('#fContacto').elements, o = {};
   ['Nombre', 'Detalle', 'Persona', 'Mail', 'Instagram', 'WhatsApp', 'Teléfono', 'Zona', 'Notas', 'Verificado'].forEach(k => o[k] = f[k].value.trim());
   o['Categoría'] = $('#fCat').value === '__nueva' ? $('#fCatNueva').value.trim() : $('#fCat').value;
